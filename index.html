@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YouTube History Extractor</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: #030303;
+  overflow-x: hidden;
+  color: white;
+}
+
+canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -2;
+}
+
+.matrix {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+.container {
+  width: 95%;
+  max-width: 1200px;
+  margin: auto;
+  padding: 30px 0 100px;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.header h1 {
+  font-size: 3rem;
+  color: #ff2d2d;
+  text-shadow: 0 0 15px #ff2d2d;
+}
+
+.header p {
+  margin-top: 10px;
+  color: #ccc;
+}
+
+.glass {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 30px rgba(255,0,0,0.1);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px,1fr));
+  gap: 20px;
+}
+
+.panel-title {
+  color: #ff4d4d;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.badge {
+  background: rgba(255,0,0,0.12);
+  border: 1px solid rgba(255,0,0,0.3);
+  color: #ff7b7b;
+  padding: 8px 12px;
+  border-radius: 50px;
+  font-size: 0.8rem;
+}
+
+button {
+  border: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 15px;
+  border-radius: 12px;
+  background: linear-gradient(90deg,#ff0000,#ff5555);
+  color: white;
+  font-size: 1rem;
+  font-weight: bold;
+  box-shadow: 0 0 25px rgba(255,0,0,0.5);
+  transition: 0.3s;
+}
+
+.primary-btn:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+.progress-container {
+  width: 100%;
+  background: rgba(255,255,255,0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 22px;
+  margin-top: 15px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg,#ff0000,#ffffff);
+  transition: width 0.2s;
+}
+
+.terminal {
+  background: rgba(0,0,0,0.5);
+  border-radius: 12px;
+  padding: 15px;
+  height: 320px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 0.9rem;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.terminal-line {
+  margin-bottom: 6px;
+  color: #00ff88;
+}
+
+.blink {
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.warning {
+  background: rgba(255,140,0,0.1);
+  border: 1px solid rgba(255,140,0,0.4);
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  color: #ffb347;
+}
+
+.profile-box {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.avatar {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: linear-gradient(45deg,#ff0000,#ffffff);
+}
+
+.profile-info p {
+  margin-bottom: 5px;
+}
+
+.upload-box {
+  border: 2px dashed rgba(255,255,255,0.2);
+  padding: 25px;
+  text-align: center;
+  border-radius: 16px;
+}
+
+input[type=file] {
+  margin-top: 15px;
+  color: white;
+}
+
+.download-btn {
+  display: none;
+  margin-top: 20px;
+  width: 100%;
+  padding: 15px;
+  border-radius: 12px;
+  background: linear-gradient(90deg,#00c853,#5efc82);
+  color: black;
+  font-weight: bold;
+  text-decoration: none;
+  text-align: center;
+  box-shadow: 0 0 25px rgba(0,255,100,0.3);
+}
+
+.status-text {
+  margin-top: 15px;
+  color: #ccc;
+}
+
+.sound-toggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: rgba(255,255,255,0.08);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.1);
+  padding: 10px 14px;
+  border-radius: 50px;
+  z-index: 100;
+}
+
+.notice {
+  margin-top: 25px;
+  font-size: 0.85rem;
+  color: #888;
+  line-height: 1.6;
+}
+
+@media(max-width:768px){
+  .header h1 {
+    font-size: 2rem;
+  }
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrixCanvas" class="matrix"></canvas>
+
+<button class="sound-toggle" id="soundBtn">🔊 Sound ON</button>
+
+<div class="container">
+
+<div class="header">
+  <h1>YouTube History Extractor</h1>
+  <p>AI-Powered Archive Reconstruction Interface</p>
+</div>
+
+<div class="glass">
+  <div class="panel-title">Secure Extraction Protocol</div>
+  <div class="badges">
+    <div class="badge">AI Recovery Engine v4.2</div>
+    <div class="badge">YouTube Archive Parser</div>
+    <div class="badge">Metadata Reconstructor</div>
+    <div class="badge">Quantum Scan Enabled</div>
+    <div class="badge">Session Recovery Layer</div>
+  </div>
+</div>
+
+<div class="row">
+
+<div class="glass">
+  <div class="panel-title">Linked Account Scan</div>
+
+  <div class="profile-box">
+    <div class="avatar"></div>
+    <div class="profile-info">
+      <p><strong>Status:</strong> Detecting linked Google accounts...</p>
+      <p><strong>Linked Devices:</strong> 12</p>
+      <p><strong>Sync Status:</strong> Partial Recovery</p>
+      <p><strong>Archive Size:</strong> 18.7 GB</p>
+    </div>
+  </div>
+
+  <div class="status-text" id="scanText">Scanning cloud activity nodes...</div>
+
+  <div class="progress-container">
+    <div class="progress-bar" id="scanBar"></div>
+  </div>
+</div>
+
+<div class="glass">
+  <div class="panel-title">Upload Archive</div>
+
+  <div class="upload-box">
+    Upload ZIP / HTML / JSON Archive
+    <br>
+    <input type="file" id="fileInput" accept=".zip,.html,.json">
+  </div>
+
+  <button class="primary-btn" id="startBtn">Start History Extraction</button>
+
+  <a id="downloadBtn" class="download-btn" download>
+    Download History
+  </a>
+
+  <div class="notice">
+    This interface is a cinematic frontend simulation only. No real account access, recovery, extraction, or hacking occurs. Download functionality only returns a locally selected file.
+  </div>
+</div>
+
+</div>
+
+<div class="glass">
+  <div class="panel-title">Recovery Warnings</div>
+
+  <div class="warning">Deleted history recovery may take longer depending on account size.</div>
+  <div class="warning">Large archive detected.</div>
+  <div class="warning">Deep reconstruction enabled.</div>
+</div>
+
+<div class="glass">
+  <div class="panel-title">Extraction Terminal</div>
+
+  <div class="terminal" id="terminal"></div>
+
+  <div class="progress-container">
+    <div class="progress-bar" id="mainBar"></div>
+  </div>
+
+  <div class="status-text" id="mainStatus">Awaiting initialization...</div>
+</div>
+
+</div>
+
+<script>
+const terminal = document.getElementById('terminal');
+const startBtn = document.getElementById('startBtn');
+const mainBar = document.getElementById('mainBar');
+const mainStatus = document.getElementById('mainStatus');
+const scanBar = document.getElementById('scanBar');
+const scanText = document.getElementById('scanText');
+const downloadBtn = document.getElementById('downloadBtn');
+const fileInput = document.getElementById('fileInput');
+const soundBtn = document.getElementById('soundBtn');
+
+let soundEnabled = true;
+
+soundBtn.onclick = () => {
+  soundEnabled = !soundEnabled;
+  soundBtn.innerHTML = soundEnabled ? '🔊 Sound ON' : '🔇 Sound OFF';
+}
+
+function beep(){
+  if(!soundEnabled) return;
+
+  const ctx = new(window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.type = 'sine';
+  osc.frequency.value = 180;
+
+  gain.gain.value = 0.02;
+
+  osc.start();
+  osc.stop(ctx.currentTime + 0.05);
+}
+
+const scanMessages = [
+  'Detecting linked Google accounts...',
+  'Scanning cloud activity nodes...',
+  'Verifying metadata packets...',
+  'Syncing device sessions...',
+  'Building account topology...'
+];
+
+let scanPercent = 0;
+setInterval(() => {
+  scanPercent += Math.random() * 8;
+
+  if(scanPercent > 100) scanPercent = 0;
+
+  scanBar.style.width = scanPercent + '%';
+  scanText.innerText = scanMessages[Math.floor(Math.random()*scanMessages.length)];
+}, 800);
+
+function addLine(text){
+  const line = document.createElement('div');
+  line.className = 'terminal-line';
+  line.innerHTML = '> ' + text + ' <span class="blink">_</span>';
+  terminal.appendChild(line);
+  terminal.scrollTop = terminal.scrollHeight;
+  beep();
+}
+
+const fakeLogs = [
+  'Establishing secure connection...',
+  'Connecting to Google activity servers...',
+  'Reading watch archive...',
+  'Accessing watch database...',
+  'Parsing activity logs...',
+  'Recovering deleted metadata...',
+  'Decrypting account metadata...',
+  'Reconstructing timestamps...',
+  'Matching watch IDs...',
+  'Syncing archive cache...',
+  'Verifying metadata packets...',
+  'Rebuilding session timelines...',
+  'Recovering deleted entries...',
+  'Rebuilding timeline...',
+  'Finalizing report...'
+];
+
+startBtn.addEventListener('click', () => {
+
+  const file = fileInput.files[0];
+
+  if(!file){
+    alert('Please upload a local archive file first.');
+    return;
+  }
+
+  startBtn.disabled = true;
+  startBtn.innerText = 'Extraction Running...';
+
+  let progress = 0;
+  let logIndex = 0;
+
+  const interval = setInterval(() => {
+
+    progress += Math.random() * 10;
+
+    if(progress > 100){
+      progress = 100;
+    }
+
+    mainBar.style.width = progress + '%';
+    mainStatus.innerText = 'Processing recovery sequence... ' + Math.floor(progress) + '%';
+
+    if(logIndex < fakeLogs.length){
+      addLine(fakeLogs[logIndex]);
+      logIndex++;
+    } else {
+      addLine(fakeLogs[Math.floor(Math.random()*fakeLogs.length)]);
+    }
+
+    if(progress >= 100){
+      clearInterval(interval);
+
+      mainStatus.innerText = 'Extraction complete. Recovery report generated.';
+
+      addLine('History reconstruction completed successfully.');
+      addLine('Recovery package ready for download.');
+
+      const url = URL.createObjectURL(file);
+
+      downloadBtn.href = url;
+      downloadBtn.style.display = 'block';
+
+      startBtn.innerText = 'Extraction Completed';
+    }
+
+  }, 900);
+});
+
+const canvas = document.getElementById('matrixCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const letters = '01アイウエオカキクケコサシスセソABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const fontSize = 14;
+const columns = canvas.width / fontSize;
+const drops = [];
+
+for(let i=0;i<columns;i++){
+  drops[i] = 1;
+}
+
+function drawMatrix(){
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle = '#ff2d2d';
+  ctx.font = fontSize + 'px monospace';
+
+  for(let i=0;i<drops.length;i++){
+    const text = letters[Math.floor(Math.random()*letters.length)];
+
+    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+    if(drops[i] * fontSize > canvas.height && Math.random() > 0.975){
+      drops[i] = 0;
+    }
+
+    drops[i]++;
+  }
+}
+
+setInterval(drawMatrix, 35);
+
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
